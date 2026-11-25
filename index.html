@@ -93,10 +93,6 @@ input[type=color]{padding:4px;height:43px}
 
 </style></head><body>
 <div id="controller"><header><b>VOLLEYBALL LIVE · BROADCAST CONTROL</b></header><main>
-<section class="card" id="cloudAccess"><h2>LIVE CLOUD CONNECTION</h2>
-<p class="note" id="cloudStatus">Connecting to Firebase…</p>
-<div class="row"><button class="primary" id="cloudLogin">Sign in to control live score</button><button id="cloudLogout" class="hidden">Sign out</button></div>
-<p class="note">Use the same Firebase email and password as your other scorebug. Both scorebugs share the same live match.</p></section>
 <div class="toolbar"><button class="primary" id="openOverlay">Open broadcast overlay ↗</button><button id="undo">↶ Undo</button><button class="danger" id="reset">Reset match</button></div>
 <section class="teams">
 <div class="team" id="hc"><div class="head"><div class="logo" id="hl">H</div><div><div class="name" id="hn">HOME</div><small id="hs">0 SETS WON</small></div></div><div class="score" id="hscore">0</div><div class="actions"><button class="good" id="hp">+ POINT</button><button id="hm">− POINT</button></div><div class="meta"><span id="ht">Timeouts: 2</span><span id="hserve"></span></div></div>
@@ -111,30 +107,14 @@ input[type=color]{padding:4px;height:43px}
 <div class="field"><label>FORMAT</label><select id="format"><option value="3">Best of 3</option><option value="5">Best of 5</option></select></div><div class="field"><label>SETS 1–4 TARGET</label><select id="target"><option>25</option><option>21</option><option>15</option></select></div>
 <div class="field"><label>DECIDING SET TARGET</label><select id="finalTarget"><option>15</option><option>25</option><option>21</option></select></div><div class="field"><label>TIMEOUTS PER SET</label><select id="timeoutLimit"><option>2</option><option>1</option><option>3</option><option>0</option></select></div>
 <div class="wide"><button class="primary" id="apply">Apply settings</button></div></div></section>
-<section class="card"><h2>PRISM LIVE & BACKUP</h2><p class="note">In PRISM, add a Web Browser source using your GitHub Pages URL followed by <b>?overlay=1</b>. The banner sits at the bottom-left by default; add <b>&amp;pos=center</b> or <b>&amp;pos=right</b> to move it. The overlay receives live score updates through Firebase. Use the same controller login as your other scorebug.</p><div class="row"><button id="copy">Copy overlay URL</button><button id="export">Export backup</button><button id="import">Import backup</button><input id="file" type="file" accept="application/json" hidden></div></section>
+<section class="card"><h2>PRISM LIVE & BACKUP</h2><p class="note">In PRISM, add a Web Browser source using your GitHub Pages URL followed by <b>?overlay=1</b>. The banner sits at the bottom-left by default; add <b>&amp;pos=center</b> or <b>&amp;pos=right</b> to move it. This version retains browser-local saving; separate PRISM browser sync may require a Firebase/Supabase connection.</p><div class="row"><button id="copy">Copy overlay URL</button><button id="export">Export backup</button><button id="import">Import backup</button><input id="file" type="file" accept="application/json" hidden></div></section>
 </main></div>
 <div id="overlayScreen" class="hidden"><div class="stage" data-pos="left"><div class="bug" id="bug">
 <div class="tm home"><div class="tlogo" id="ohl">H</div><div class="tinfo"><div class="tline"><span class="rk" id="ohr"></span><span class="nm" id="ohn">HOME</span><i class="sv" id="ohserve"></i></div><div class="dash" id="oht"></div><div class="rec" id="ohrec"></div></div><div class="sc" id="ohscore">0</div></div>
 <div class="tm away"><div class="tlogo" id="oal">A</div><div class="tinfo"><div class="tline"><span class="rk" id="oar"></span><span class="nm" id="oan">AWAY</span><i class="sv" id="oaserve"></i></div><div class="dash" id="oat"></div><div class="rec" id="oarec"></div></div><div class="sc" id="oascore">0</div></div>
 <div class="stat"><span class="pill" id="opoint"></span><span id="oseries"></span></div>
 </div></div></div>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script>
-const firebaseConfig = {
-  apiKey: "AIzaSyDrHPPekhMb2MxaCxs5_0UyOln1x-35c2w",
-  authDomain: "volleyball-live-d3f7a.firebaseapp.com",
-  databaseURL: "https://volleyball-live-d3f7a-default-rtdb.firebaseio.com",
-  projectId: "volleyball-live-d3f7a",
-  storageBucket: "volleyball-live-d3f7a.firebasestorage.app",
-  messagingSenderId: "968992446571",
-  appId: "1:968992446571:web:1cae017b7a587305ef792e"
-};
-firebase.initializeApp(firebaseConfig);
-const fbAuth = firebase.auth();
-const matchRef = firebase.database().ref("volleyball-live/current");
-
 const D=()=>({home:'HOME',away:'AWAY',homeColor:'#1769aa',awayColor:'#b72b3c',homeLogo:'',awayLogo:'',homeRank:'',awayRank:'',homeRecord:'',awayRecord:'',format:3,target:25,finalTarget:15,timeoutLimit:2,set:1,homeScore:0,awayScore:0,homeSets:0,awaySets:0,serve:'home',timeoutsHome:2,timeoutsAway:2,history:[],finished:false,undo:[]});
 const $=id=>document.getElementById(id);function load(){try{return JSON.parse(localStorage.getItem('vb-live-state'))}catch(e){return null}}let s=load()||D();
 function logo(el,url,letter){el.innerHTML='';if(url){let i=document.createElement('img');i.src=url;i.onerror=()=>el.textContent=letter;el.append(i)}else el.textContent=letter}
@@ -144,7 +124,7 @@ function ologo(el,url,letter){let k=(url||'')+'|'+letter;if(el.dataset.k===k)ret
 function short(n){return n.length>12?n.slice(0,12).trim()+'\u2026':n}
 function series(){let b='(BEST OF '+s.format+')',h=s.homeSets,a=s.awaySets;if(s.finished)return 'FINAL: '+short(h>a?s.home:s.away)+' WINS '+Math.max(h,a)+'-'+Math.min(h,a);if(!h&&!a)return 'SET '+s.set+' '+b;if(h===a)return 'TIED '+h+'-'+a+' '+b;return short(h>a?s.home:s.away)+' LEADS '+Math.max(h,a)+'-'+Math.min(h,a)+' '+b}
 function snap(){s.undo.push(JSON.stringify({...s,undo:[]}));if(s.undo.length>30)s.undo.shift()}
-function state(){if(s.finished)return'FINAL';let n=Math.ceil(s.format/2),t=s.set===s.format?s.finalTarget:s.target,h=s.homeScore,a=s.awayScore,sp=(h>=t-1&&h-a>=0)||(a>=t-1&&a-h>=0);if(sp&&(s.homeSets===n-1&&h>=t-1||s.awaySets===n-1&&a>=t-1))return'MATCH POINT';return sp?'SET POINT':''}
+function state(){if(s.finished)return'FINAL';let n=Math.ceil(s.format/2),t=s.set===s.format?s.finalTarget:s.target,h=s.homeScore,a=s.awayScore,hs=h>=t-1&&h-a>=1,as=a>=t-1&&a-h>=1;if(hs&&s.homeSets===n-1||as&&s.awaySets===n-1)return'MATCH POINT';return hs||as?'SET POINT':''}
 function render(changed){$('hn').textContent=s.home;$('an').textContent=s.away;$('hscore').textContent=s.homeScore;$('ascore').textContent=s.awayScore;$('hs').textContent=s.homeSets+' SETS WON';$('as').textContent=s.awaySets+' SETS WON';$('ht').textContent='Timeouts: '+s.timeoutsHome;$('at').textContent='Timeouts: '+s.timeoutsAway;$('hserve').textContent=s.serve==='home'?'● SERVING':'';$('aserve').textContent=s.serve==='away'?'● SERVING':'';$('setlabel').textContent='SET '+s.set;$('formatlabel').textContent=s.finished?'MATCH COMPLETE':'Best of '+s.format;$('hc').style.borderTopColor=s.homeColor;$('ac').style.borderTopColor=s.awayColor;document.documentElement.style.setProperty('--blue',s.homeColor);document.documentElement.style.setProperty('--red',s.awayColor);logo($('hl'),s.homeLogo,s.home[0].toUpperCase());logo($('al'),s.awayLogo,s.away[0].toUpperCase());$('sh').classList.toggle('active',s.serve==='home');$('sa').classList.toggle('active',s.serve==='away');$('next').disabled=s.finished;$('history').innerHTML='';s.history.forEach((x,i)=>{let e=document.createElement('span');e.className='chip';e.textContent='S'+(i+1)+' '+x.h+'–'+x.a;$('history').append(e)});
 const ovs=$('overlayScreen').style,hc=s.homeColor||'#1769aa',ac=s.awayColor||'#b72b3c',st=s.finished?'':state();
 ovs.setProperty('--hc',hc);ovs.setProperty('--hk',ink(hc));ovs.setProperty('--ac',ac);ovs.setProperty('--ak',ink(ac));
@@ -166,59 +146,5 @@ $('apply').onclick=()=>{snap();s.home=$('homeName').value.trim()||'HOME';s.away=
 $('openOverlay').onclick=()=>window.open(location.href.split('?')[0]+'?overlay=1','vb-overlay');$('copy').onclick=async()=>{let u=location.href.split('?')[0]+'?overlay=1';try{await navigator.clipboard.writeText(u);alert('Overlay URL copied')}catch(e){prompt('Copy overlay URL',u)}};
 $('export').onclick=()=>{let b=new Blob([JSON.stringify(s,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='volleyball-match-backup.json';a.click();URL.revokeObjectURL(a.href)};$('import').onclick=()=>$('file').click();$('file').onchange=e=>{let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{s=JSON.parse(r.result);save()}catch(e){alert('Invalid backup')}};r.readAsText(f)};
 let ov=new URLSearchParams(location.search).get('overlay')==='1';if(ov){document.querySelector('.stage').dataset.pos=new URLSearchParams(location.search).get('pos')||'left';$('controller').classList.add('hidden');$('overlayScreen').classList.remove('hidden');document.body.style.background='transparent';document.documentElement.style.background='transparent'}else{let map={homeName:'home',awayName:'away',homeColor:'homeColor',awayColor:'awayColor',homeLogo:'homeLogo',awayLogo:'awayLogo',homeRank:'homeRank',awayRank:'awayRank',homeRecord:'homeRecord',awayRecord:'awayRecord',format:'format',target:'target',finalTarget:'finalTarget',timeoutLimit:'timeoutLimit'};Object.entries(map).forEach(([id,k])=>$(id).value=s[k]??'')}render();
-window.addEventListener('storage',e=>{if(e.key==='vb-live-state'){s=load()||s;render()}});
-let bc=('BroadcastChannel'in window)?new BroadcastChannel('vb-live-score'):null;
-if(bc)bc.onmessage=()=>{s=load()||s;render()};
-const localSave=save;
-save=(changed)=>{
-  localSave(changed);
-  if(bc)bc.postMessage('update');
-  if(!ov && fbAuth.currentUser){
-    matchRef.set(s).catch(err=>{
-      console.error(err);
-      const status=$('cloudStatus');
-      if(status)status.textContent='Firebase write failed: '+err.message;
-    });
-  }
-};
-if(!ov){
-  $('cloudLogin').onclick=async()=>{
-    const email=prompt('Firebase controller account email:');
-    if(!email)return;
-    const password=prompt('Firebase controller account password:');
-    if(!password)return;
-    try{await fbAuth.signInWithEmailAndPassword(email.trim(),password)}
-    catch(err){alert('Sign-in failed: '+err.message)}
-  };
-  $('cloudLogout').onclick=()=>fbAuth.signOut();
-  fbAuth.onAuthStateChanged(user=>{
-    $('cloudLogin').classList.toggle('hidden',!!user);
-    $('cloudLogout').classList.toggle('hidden',!user);
-    $('cloudStatus').textContent=user
-      ? 'Signed in as '+user.email+'. Score changes sync live to both scorebugs.'
-      : 'Not signed in. Local controls work, but cross-device syncing requires sign-in.';
-    if(user && window.__volleyballFirebaseNeedsInitialWrite){
-      matchRef.set(s).catch(err=>{$('cloudStatus').textContent='Firebase write failed: '+err.message});
-      window.__volleyballFirebaseNeedsInitialWrite=false;
-    }
-  });
-}
-matchRef.on('value',snapshot=>{
-  const remote=snapshot.val();
-  if(remote && typeof remote==='object'){
-    s={...D(),...remote};
-    if(!Array.isArray(s.undo))s.undo=[];
-    localStorage.setItem('vb-live-state',JSON.stringify(s));
-    render();
-  }else{
-    window.__volleyballFirebaseNeedsInitialWrite=true;
-    if(!ov && fbAuth.currentUser){
-      matchRef.set(s).catch(err=>{
-        const status=$('cloudStatus');
-        if(status)status.textContent='Firebase write failed: '+err.message;
-      });
-      window.__volleyballFirebaseNeedsInitialWrite=false;
-    }
-  }
-});
+window.addEventListener('storage',e=>{if(e.key==='vb-live-state'){s=load()||s;render()}});if('BroadcastChannel'in window){let bc=new BroadcastChannel('vb-live-score');bc.onmessage=()=>{s=load()||s;render()};let old=save;save=(c)=>{localStorage.setItem('vb-live-state',JSON.stringify(s));bc.postMessage('update');render(c)}}
 </script></body></html>
