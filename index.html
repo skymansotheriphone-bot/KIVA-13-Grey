@@ -172,7 +172,7 @@ input[type=color]{padding:4px;height:43px}
 #broadcastPanel{position:fixed;z-index:4;left:50%;bottom:max(13%,calc(4% + clamp(28.8px,3.68vw,70.4px) + 10px));transform:translateX(-50%);width:min(76vw,780px);max-height:78vh;overflow:hidden;background:#14171e;color:white;border:1px solid #ffffff40;border-top:4px solid var(--panel-home);border-radius:10px;padding:.7em 1.2em;box-shadow:0 8px 24px #0009;font:600 clamp(8px,1.35vw,19px)/1.2 "Barlow Semi Condensed",Arial,sans-serif;pointer-events:none}
 .bc-kicker{text-align:center;color:#c0c9d5;font-size:.7em;letter-spacing:.15em}.bc-title{text-align:center;font-size:1.65em;font-weight:800;margin:.18em 0 .4em}.bc-teams{display:flex;align-items:center;gap:.65em;text-align:center}.bc-team{flex:1;min-width:0;border-bottom:3px solid var(--team);padding:.3em}.bc-logo{position:relative;display:grid;place-items:center;width:3.6em;height:3.6em;margin:0 auto .3em;background:var(--team);color:var(--team-ink);border-radius:.35em;overflow:hidden;font-size:1.3em;font-weight:800}.bc-logo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#f5f5f5}.bc-name{font-size:1.15em;font-weight:800;overflow-wrap:anywhere}.bc-meta{color:#c0c9d5;font-size:.8em;margin-top:.2em}.bc-vs{font-size:1.6em;font-style:italic;color:#aab4c1}.bc-footer{text-align:center;font-size:.8em;margin:.5em 0 0;color:#c0c9d5}.bc-match{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.6em;align-items:center;padding:.35em 0;border-top:1px solid #ffffff30}.bc-match b{display:block;overflow-wrap:anywhere;font-size:1.1em}.bc-match small{display:block;color:#b9c3d0;font-size:.75em}.bc-when{text-align:right;max-width:12em;overflow-wrap:anywhere}.bc-sched-grid{display:grid;grid-template-columns:2fr 1.2fr .8fr;gap:6px;margin-bottom:8px}.bc-sched-grid input{min-width:0;padding:10px 7px}.bc-sched-grid label{font-size:11px;color:#a9bdd4}
 /* V11: broadcast size is adjusted inside the overlay, not by zooming PRISM. */
-.stage{width:max-content;font-size:var(--bug-font,clamp(9px,1.15vw,22px));left:var(--safe-x,3%);bottom:var(--safe-y,4%)}
+.stage{width:max-content;-webkit-text-size-adjust:100%;text-size-adjust:100%;font-size:clamp(3px,1.15vw,22px);left:var(--safe-x,3%);bottom:var(--safe-y,4%)}
 .stage[data-pos=center]{left:50%;right:auto;transform:translateX(-50%)}
 .stage[data-pos=right]{left:auto;right:var(--safe-x,3%)}
 #momentum,#broadcastPanel{bottom:var(--panel-bottom,13%);max-height:none;transform:translateX(-50%) scale(var(--panel-fit,1));transform-origin:bottom center}
@@ -203,7 +203,7 @@ input[type=color]{padding:4px;height:43px}
 <div class="field"><label>SET RECAP CARD</label><select id="recapMode"><option value="on">Auto-show after each set</option><option value="off">Off (button only)</option></select></div>
 <div class="field"><label>TIMEOUT CLOCK</label><select id="toMode"><option value="30">30-second countdown</option><option value="60">60-second countdown</option><option value="0">Off</option></select></div>
 <div class="wide"><button class="primary" id="apply">Apply settings</button></div></div></section>
-<section class="card"><h2>SCOREBUG SIZE &amp; POSITION</h2><div class="settings"><div class="field wide"><label for="bugSize">SIZE · <output id="bugSizeValue">100%</output></label><input id="bugSize" type="range" min="75" max="175" step="5" value="100"></div><div class="field"><label for="bugPosition">POSITION</label><select id="bugPosition"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></div><div class="wide row"><button class="primary" id="applyBugLayout">Apply size &amp; position</button><button id="resetBugLayout">Reset to default</button></div></div><p class="note">Keep PRISM at 100% zoom and use a full-frame browser source. Size and position sync through Firebase and survive match resets. The overlay automatically reduces the requested size if it would not fit. Timeout, recap and play graphics follow the scorebug.</p></section><section class="card"><h2>FIREBASE LIVE SYNC</h2><div class="settings"><div class="field"><label>CONTROLLER EMAIL</label><input id="fbEmail" type="email" autocomplete="username" placeholder="Firebase account email"></div><div class="field"><label>PASSWORD</label><input id="fbPassword" type="password" autocomplete="current-password" placeholder="Firebase password"></div></div><div class="row" style="margin-top:10px"><button class="primary" id="fbLogin">Sign in &amp; sync</button><button id="fbLogout">Sign out</button><span class="chip" id="fbStatus">Not connected</span></div><p class="note">Sign in here on the device you use to control the score. The PRISM browser overlay connects automatically and receives live updates. Firebase Realtime Database must allow public reads and authenticated writes.</p></section><section class="card"><h2>PRISM LIVE & BACKUP</h2><p class="note">In PRISM, add a Web Browser source using your GitHub Pages URL followed by <b>?overlay=1</b>. Keep PRISM at 100% zoom and use SCOREBUG SIZE &amp; POSITION to resize or move the banner. Existing position URL parameters still work until a position is explicitly saved. Match data syncs through Firebase when the controller is signed in; local browser storage remains as a backup.</p><div class="row"><button id="copy">Copy overlay URL</button><button id="export">Export backup</button><button id="import">Import backup</button><input id="file" type="file" accept="application/json" hidden></div><p class="note">For troubleshooting, append <b>&amp;debug=1</b> to the overlay URL to see received play events. Remove it before streaming.</p><p class="note">Page version: <b id="ver"></b></p></section>
+<section class="card"><h2>SCOREBUG SIZE &amp; POSITION</h2><div class="settings"><div class="field wide"><label for="bugSize">SIZE · <output id="bugSizeValue">100%</output></label><input id="bugSize" type="range" min="75" max="175" step="5" value="100"></div><div class="field"><label for="bugPosition">POSITION</label><select id="bugPosition"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></div><div class="wide row"><button class="primary" id="applyBugLayout">Apply size &amp; position</button><button id="resetBugLayout">Reset to default</button></div></div><p class="note">Keep PRISM at 100% zoom and use a full-frame browser source. Size and position apply when you release the slider or change position; the Apply button also saves them. They sync through Firebase and survive match resets. The overlay automatically reduces the requested size if it would not fit. Timeout, recap and play graphics follow the scorebug.</p></section><section class="card"><h2>FIREBASE LIVE SYNC</h2><div class="settings"><div class="field"><label>CONTROLLER EMAIL</label><input id="fbEmail" type="email" autocomplete="username" placeholder="Firebase account email"></div><div class="field"><label>PASSWORD</label><input id="fbPassword" type="password" autocomplete="current-password" placeholder="Firebase password"></div></div><div class="row" style="margin-top:10px"><button class="primary" id="fbLogin">Sign in &amp; sync</button><button id="fbLogout">Sign out</button><span class="chip" id="fbStatus">Not connected</span></div><p class="note">Sign in here on the device you use to control the score. The PRISM browser overlay connects automatically and receives live updates. Firebase Realtime Database must allow public reads and authenticated writes.</p></section><section class="card"><h2>PRISM LIVE & BACKUP</h2><p class="note">In PRISM, add a Web Browser source using your GitHub Pages URL followed by <b>?overlay=1</b>. Keep PRISM at 100% zoom and use SCOREBUG SIZE &amp; POSITION to resize or move the banner. Existing position URL parameters still work until a position is explicitly saved. Match data syncs through Firebase when the controller is signed in; local browser storage remains as a backup.</p><div class="row"><button id="copy">Copy overlay URL</button><button id="export">Export backup</button><button id="import">Import backup</button><input id="file" type="file" accept="application/json" hidden></div><p class="note">For troubleshooting, append <b>&amp;debug=1</b> to the overlay URL to see received play events. Remove it before streaming.</p><p class="note">Page version: <b id="ver"></b></p></section>
 </main></div>
 <div id="overlayScreen" class="hidden"><div id="momentum" class="hidden"></div><div id="broadcastPanel" class="hidden"></div><div id="confetti" class="hidden"></div><div id="dbg" class="hidden"></div><div class="stage" data-pos="left"><div class="recap hidden" id="recap"></div><div class="timeout hidden" id="timeout"></div><div id="playGraphic" class="hidden" aria-hidden="true"></div><div id="pointAlert" class="hidden"></div><div class="bug" id="bug">
 <div class="tm home"><div class="tlogo" id="ohl">H</div><div class="tinfo"><div class="tline"><span class="rk" id="ohr"></span><span class="nm" id="ohn">HOME</span><i class="sv" id="ohserve"></i></div><div class="dash" id="oht"></div><div class="rec" id="ohrec"></div></div><div class="sc" id="ohscore">0</div></div>
@@ -307,7 +307,7 @@ if(ov){
 if(ov)layoutOverlay();
 updateDebug();
 if(changed){let el=$(changed==='home'?'ohscore':'oascore');el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}}
-function updateDebug(){if(ov&&dbg)$('dbg').textContent='v '+VER+' | recap '+(s.recapN||0)+'/'+seenRecap+' | timeout '+(s.toN||0)+'/'+seenTo+' | sets '+s.homeSets+'-'+s.awaySets+' | hist '+s.history.length+(s.finished?' | FINAL':'')+' | play: '+playDiagnostic;}
+function updateDebug(){if(ov&&dbg)$('dbg').textContent='v '+VER+' | recap '+(s.recapN||0)+'/'+seenRecap+' | timeout '+(s.toN||0)+'/'+seenTo+' | sets '+s.homeSets+'-'+s.awaySets+' | hist '+s.history.length+(s.finished?' | FINAL':'')+' | play: '+playDiagnostic+' | SIZE FIX: '+requestedBugSize()+'% requested / '+(document.querySelector('.stage').dataset.appliedSize||'?')+'% applied | canvas '+(document.querySelector('.stage').dataset.canvas||'?')+' | '+(requestedBugPosition()||'default');}
 function save(changed){localStorage.setItem('vb-live-state',JSON.stringify(s));render(changed);if(firebaseDb&&firebaseUser&&!applyingRemote){firebaseRef.set(s).catch(e=>setFbStatus('Sync error: '+e.message))}}
 // Keep usage independent of the current allowance; infer usage in older saved matches.
 function usedTimeouts(side){const suffix=side==='home'?'Home':'Away',used=s['usedTimeouts'+suffix];return Number.isInteger(used)&&used>=0?used:Math.max(0,s.timeoutLimit-s['timeouts'+suffix])}
@@ -346,7 +346,10 @@ function requestedBugPosition(){return layoutPositions.includes(s.bugPosition)?s
 let lastBugLayout='';
 function syncBugLayoutFields(){if(ov)return;const key=requestedBugSize()+'|'+requestedBugPosition();if(key===lastBugLayout)return;lastBugLayout=key;$('bugSize').value=requestedBugSize();$('bugSizeValue').textContent=requestedBugSize()+'%';$('bugPosition').value=requestedBugPosition()||'left'}
 $('bugSize').oninput=()=>$('bugSizeValue').textContent=$('bugSize').value+'%';
-$('applyBugLayout').onclick=()=>{s.bugSize=Number($('bugSize').value);s.bugPosition=$('bugPosition').value;lastBugLayout='';save()};
+function applyBugLayout(){s.bugSize=Number($('bugSize').value);s.bugPosition=$('bugPosition').value;lastBugLayout='';save()}
+$('applyBugLayout').onclick=applyBugLayout;
+$('bugSize').onchange=applyBugLayout;
+$('bugPosition').onchange=applyBugLayout;
 $('resetBugLayout').onclick=()=>{s.bugSize=100;s.bugPosition='left';lastBugLayout='';save()};
 function layoutOverlay(){
  const screen=$('overlayScreen'),stage=screen.querySelector('.stage'),W=screen.clientWidth,H=screen.clientHeight;
@@ -354,20 +357,28 @@ function layoutOverlay(){
  const urlPos=new URLSearchParams(location.search).get('pos');stage.dataset.pos=requestedBugPosition()||(layoutPositions.includes(urlPos)?urlPos:'left');
  const mx=Math.min(W*.045,Math.max(4,W*.03)),my=Math.min(H*.06,Math.max(4,H*.04));
  stage.style.setProperty('--safe-x',mx+'px');stage.style.setProperty('--safe-y',my+'px');
- const base=Math.max(9,Math.min(22,W*.0115)),desired=base*requestedBugSize()/100;
+ // Avoid a minimum font size that consumes the entire width of small PRISM canvases.
+ // Keep headroom at 100% even with unusually long team names or a final result.
+ const naturalBase=Math.min(22,W*.0115),availableW=W-2*mx;
+ stage.style.fontSize=naturalBase+'px';
+ const naturalWidth=Math.max(1,stage.getBoundingClientRect().width);
+ const base=naturalBase*Math.min(1,availableW*.75/naturalWidth);
+ const desired=base*requestedBugSize()/100;
  let f=desired;
  // Measure intrinsic banner width and visible anchored panels at the requested size.
  // A second pass accommodates subpixel rounding and exceptionally narrow sources.
  for(let i=0;i<4;i++){
-  stage.style.setProperty('--bug-font',f+'px');
+  stage.style.fontSize=f+'px';
   const width=stage.getBoundingClientRect().width;
   let stack=stage.offsetHeight+4.5*f; // reserve room for a play graphic above the banner
   for(const id of ['timeout','recap']){const el=$(id);if(!el.classList.contains('hidden'))stack=Math.max(stack,stage.offsetHeight+el.offsetHeight+.55*f)}
   const ratio=Math.min(1,(W-2*mx)/Math.max(1,width),(H-2*my)/Math.max(1,stack));
   if(ratio>=.999)break;f*=ratio*.995;
  }
- stage.style.setProperty('--bug-font',f+'px');
+ stage.style.fontSize=f+'px';
  // Place the play graphic to the left when safe, otherwise above the left edge.
+ stage.dataset.appliedSize=String(Math.round(100*f/base));
+ stage.dataset.canvas=W+'x'+H;
  const play=$('playGraphic'),room=stage.getBoundingClientRect().left;
  if(!play.classList.contains('hidden'))play.classList.toggle('above',room<mx+f*10);
  // Fixed report panels remain independently centered, clear of the resized scorebug.
