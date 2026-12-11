@@ -179,8 +179,8 @@ input[type=color]{padding:4px;height:43px}
 .rc-head{min-width:0}.rc-sub{min-width:0;overflow:hidden;text-overflow:ellipsis}
 #bugSize{width:100%;accent-color:var(--gold)}
 
-#tournamentBanner{position:absolute;left:0;bottom:100%;width:37.5%;height:1.0667em;box-sizing:border-box;border:.065em solid #d8d9dc;background:rgba(25,25,25,.28);color:#ffffff;display:flex;align-items:center;justify-content:center;font:800 1em/1 "Barlow Semi Condensed",Arial,sans-serif;white-space:nowrap;overflow:hidden;padding:0 .2em;z-index:2}
-#tournamentBanner span{display:block;white-space:nowrap;transform-origin:center}
+#tournamentBanner{position:absolute;left:0;bottom:100%;width:max-content;max-width:100%;height:1.0667em;box-sizing:border-box;border:.065em solid #d8d9dc;background:rgba(25,25,25,.28);color:#ffffff;display:flex;align-items:center;justify-content:center;font:800 1em/1 "Barlow Semi Condensed",Arial,sans-serif;white-space:nowrap;overflow:hidden;padding:0 .45em;z-index:2}
+#tournamentBanner span{display:block;white-space:nowrap;transform-origin:center;flex-shrink:0}
 .stage.hasTournament .recap,.stage.hasTournament .timeout,.stage.hasTournament #pointAlert,.stage.hasTournament #playGraphic.above{margin-bottom:1.15em}
 #dinnerBanner{position:absolute;right:calc(100% + .35em);bottom:0;width:7.5em;height:5.5em;background:#171717;border:.08em solid #d8d9dc;border-radius:.15em;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;z-index:8;color:white;font:800 1em/1 "Barlow Semi Condensed",Arial,sans-serif;text-align:center;pointer-events:none;opacity:0;transform:translateX(100%)}
 #dinnerBanner img{width:95%;height:3.3em;object-fit:contain;min-height:0}#dinnerBanner strong{color:#f5c451}#dinnerBanner.active{animation:dinnerSlide 7.5s both}@keyframes dinnerSlide{0%{opacity:0;transform:translateX(100%)}7%{opacity:1;transform:none}93%{opacity:1;transform:none}100%{opacity:0;transform:translateX(100%)}}
@@ -420,7 +420,7 @@ function layoutOverlay(){
  stage.style.fontSize=f+'px';
  stage.style.marginLeft='';stage.style.marginRight='';stage.style.left='';stage.style.right='';stage.style.transform='';
  if($('dinnerBanner').classList.contains('active')){const width=stage.getBoundingClientRect().width, left=stage.getBoundingClientRect().left;stage.style.left=Math.max(mx+8*f,Math.min(left,W-mx-width))+'px';stage.style.right='auto';stage.style.transform='none';}
- const tb=$('tournamentBanner'),txt=tb.querySelector('span');txt.style.transform='';if(!tb.classList.contains('hidden'))txt.style.transform='scaleX('+Math.min(1,(tb.clientWidth-4)/Math.max(1,txt.scrollWidth))+')';
+ const tb=$('tournamentBanner'),txt=tb.querySelector('span');txt.style.transform='';if(!tb.classList.contains('hidden'))txt.style.transform='scaleX('+Math.min(1,(tb.clientWidth-parseFloat(getComputedStyle(tb).paddingLeft)-parseFloat(getComputedStyle(tb).paddingRight))/Math.max(1,txt.scrollWidth))+')';
  // Place the play graphic to the left when safe, otherwise above the left edge.
  stage.dataset.appliedSize=String(Math.round(100*f/base));
  stage.dataset.canvas=W+'x'+H;
