@@ -480,7 +480,7 @@ async function gmNotify(kind,m=JSON.parse(JSON.stringify(s))){if(kind!=='test'&&
 $('gmTest').onclick=()=>gmNotify('test');
 
 // Historical broadcast statistics: read-only archive, overlay-local scheduling.
-const HS_COOLDOWN=90000, HS_DURATION=8000, HS_PER_SET=3;
+const HS_COOLDOWN=12000, HS_DURATION=8000, HS_PER_SET=3;
 const hsNorm=n=>String(n||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 function historicalCandidates(archive,current){
  const team=hsNorm(current.home),opp=hsNorm(current.away);
@@ -494,13 +494,35 @@ function historicalCandidates(archive,current){
  record('record',rows,(w,l)=>`KIVA's archived match record: ${w}–${l}`,3);
  return out;
 }
-let hsMatch='',hsLedger={last:0,used:[],counts:{}},hsUntil=0,hsSet=0;
+function liveStatCandidates(x){
+ const h=Number(x.homeScore),a=Number(x.awayScore),total=h+a, out=[];
+ const add=(key,text)=>out.push({key,text});
+ const recent=recentData().points, wins=(recent.match(/H/g)||[]).length;
+ if(recent.length>=5&&wins>recent.length/2)add('live-recent',`KIVA has won ${wins} of the last ${recent.length} rallies`);
+ const kinds=String(x.pointKinds?.['s'+x.set]||'');
+ const aces=(kinds.match(/A/g)||[]).length,blocks=(kinds.match(/B/g)||[]).length;
+ if(aces)add('live-aces',`KIVA has recorded ${aces} ${aces===1?'ace':'aces'} this set`);
+ if(blocks)add('live-blocks',`KIVA has recorded ${blocks} ${blocks===1?'block':'blocks'} this set`);
+ if(h>a)add('live-lead',`KIVA leads by ${h-a} ${h-a===1?'point':'points'}`);
+ if(total&&h>=a)add('live-share',`KIVA has won ${Math.round(100*h/total)}% of points this set`);
+ if(h)add('live-points',`KIVA has scored ${h} ${h===1?'point':'points'} this set`);
+ if(x.homeSets>0)add('live-sets',`KIVA has won ${x.homeSets} ${x.homeSets===1?'set':'sets'} this match`);
+ add('live-rallies',`${total} points played in set ${x.set}`);
+ add('live-format',`Set ${x.set} is played to ${x.set===x.format?x.finalTarget:x.target} points, win by 2`);
+ add('live-match-format',`Best of ${x.format} sets • ${Math.ceil(x.format/2)} set wins needed`);
+ return out;
+}
+let hsMatch='',hsLedger={last:0,used:[],counts:{},setUsed:{}},hsUntil=0,hsSet=0;
 function hsHide(){ $('historicalBanner').classList.add('hidden');hsUntil=0; }
-function hsEligible(now){return !(s.graphicsClear&&now-Number(s.graphicsClear.at)<HS_COOLDOWN)&&hsNorm(s.home)==='kiva13grey'&&!!s.matchId&&!s.finished&&!s.gmPractice&&s.homeScore>=5&&s.homeScore>s.awayScore&&!s.broadcastMode&&!(s.toUntil>now)&&!intermissionActive(s)&&!pointStatus()&&['serverBanner','playGraphic','pointAlert','timeout','recap','intermission','momentum','broadcastPanel','dinnerBanner'].every(id=>$(id).classList.contains('hidden'))&&!(s.serverEvent&&s.serverEvent.matchId===s.matchId&&s.serverEvent.set===s.set&&now-Number(s.serverEvent.at)<5000)&&!(s.playEvent&&now-Number(s.playEvent.at)<5000)&&!(s.pointEvent&&now-Number(s.pointEvent.at)<6000);}
-function historicalTick(){if(!ov)return;const now=Date.now(),id=String(s.matchId||'');if(id!==hsMatch){hsHide();hsMatch=id;hsLedger={last:0,used:[],counts:{}};try{const saved=JSON.parse(localStorage.getItem('vb-historical-'+id)||'null');if(saved&&Array.isArray(saved.used)&&saved.counts)hsLedger=saved}catch(e){}}
- if(!hsEligible(now)||hsUntil&&hsSet!==s.set){hsHide();return}if(hsUntil){if(now>=hsUntil)hsHide();else return}if(now-hsLedger.last<HS_COOLDOWN||(hsLedger.counts[s.set]||0)>=HS_PER_SET)return;
- const next=historicalCandidates(poolArchive,s).find(x=>!hsLedger.used.includes(x.key));if(!next)return;
- hsLedger.last=now;hsLedger.used.push(next.key);hsLedger.counts[s.set]=(hsLedger.counts[s.set]||0)+1;try{localStorage.setItem('vb-historical-'+id,JSON.stringify(hsLedger))}catch(e){}
+function hsEligible(now){return !(s.graphicsClear&&now-Number(s.graphicsClear.at)<5000)&&hsNorm(s.home)==='kiva13grey'&&!!s.matchId&&!s.finished&&!s.gmPractice&&s.homeScore+s.awayScore>=3&&!s.broadcastMode&&!(s.toUntil>now)&&!intermissionActive(s)&&!pointStatus()&&['serverBanner','playGraphic','pointAlert','timeout','recap','intermission','momentum','broadcastPanel','dinnerBanner'].every(id=>$(id).classList.contains('hidden'))&&!(s.serverEvent&&s.serverEvent.matchId===s.matchId&&s.serverEvent.set===s.set&&now-Number(s.serverEvent.at)<5000)&&!(s.playEvent&&now-Number(s.playEvent.at)<5000)&&!(s.pointEvent&&now-Number(s.pointEvent.at)<6000);}
+function historicalTick(){if(!ov)return;const now=Date.now(),id=String(s.matchId||'');if(id!==hsMatch){hsHide();hsMatch=id;hsLedger={last:0,used:[],counts:{},setUsed:{}};try{const saved=JSON.parse(localStorage.getItem('vb-historical-'+id)||'null');if(saved&&Array.isArray(saved.used)&&saved.counts)hsLedger={...hsLedger,...saved}}catch(e){}}
+ if(!hsEligible(now)||hsUntil&&hsSet!==s.set){hsHide();return}if(hsUntil){if(now>=hsUntil)hsHide();else return}
+ const count=hsLedger.counts[s.set]||0,target=s.set===s.format?s.finalTarget:s.target,progress=Math.max(s.homeScore,s.awayScore),thresholds=[3,Math.floor(target*.32),Math.floor(target*.56)];
+ if(count>=HS_PER_SET||progress<thresholds[count]||now-hsLedger.last<HS_COOLDOWN)return;
+ const used=hsLedger.setUsed[s.set]||[];
+ const history=s.homeScore>s.awayScore?historicalCandidates(poolArchive,s):[];
+ const next=history.find(x=>!hsLedger.used.includes(x.key))||liveStatCandidates(s).find(x=>!used.includes(x.key));if(!next)return;
+ hsLedger.last=now;hsLedger.used.push(next.key);hsLedger.setUsed[s.set]=[...used,next.key];hsLedger.counts[s.set]=count+1;try{localStorage.setItem('vb-historical-'+id,JSON.stringify(hsLedger))}catch(e){}
  const el=$('historicalBanner');el.querySelector('.hs-copy').textContent=next.text;el.classList.remove('hidden');hsUntil=now+HS_DURATION;hsSet=s.set;layoutOverlay();
 }
 
