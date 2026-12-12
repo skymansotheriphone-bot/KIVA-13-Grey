@@ -370,7 +370,7 @@ if(ov){
 if(ov){historicalTick();layoutOverlay();}
 gmSync();updateDebug();
 if(changed){let el=$(changed==='home'?'ohscore':'oascore');el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}}
-function updateDebug(){if(ov&&dbg)$('dbg').textContent='v '+VER+' | recap '+(s.recapN||0)+'/'+seenRecap+' | timeout '+(s.toN||0)+'/'+seenTo+' | sets '+s.homeSets+'-'+s.awaySets+' | hist '+s.history.length+(s.finished?' | FINAL':'')+' | play: '+playDiagnostic+' | SIZE FIX: '+requestedBugSize()+'% requested / '+(document.querySelector('.stage').dataset.appliedSize||'?')+'% applied | canvas '+(document.querySelector('.stage').dataset.canvas||'?')+' | '+(requestedBugPosition()||'default');}
+function updateDebug(){if(ov&&dbg)$('dbg').textContent='v '+VER+' | recap '+(s.recapN||0)+'/'+seenRecap+' | timeout '+(s.toN||0)+'/'+seenTo+' | sets '+s.homeSets+'-'+s.awaySets+' | hist '+s.history.length+(s.finished?' | FINAL':'')+' | play: '+playDiagnostic+' | serving: '+(typeof serverDiagnostic==='undefined'?'initializing':serverDiagnostic)+' | SIZE FIX: '+requestedBugSize()+'% requested / '+(document.querySelector('.stage').dataset.appliedSize||'?')+'% applied | canvas '+(document.querySelector('.stage').dataset.canvas||'?')+' | '+(requestedBugPosition()||'default');}
 // Independent archive writes; never include archive permissions in live scoring writes.
 let archiveQueue=Promise.resolve(), resetBusy=false;
 function archiveStatus(t){const el=$('archiveStatus');if(el)el.textContent=t;}
@@ -499,22 +499,25 @@ function historicalTick(){if(!ov)return;const now=Date.now(),id=String(s.matchId
  const el=$('historicalBanner');el.querySelector('.hs-copy').textContent=next.text;el.classList.remove('hidden');hsUntil=now+HS_DURATION;hsSet=s.set;layoutOverlay();
 }
 
+let serverDiagnostic='waiting for player selection';
 let ov=new URLSearchParams(location.search).get('overlay')==='1';if(ov){document.querySelector('.stage').dataset.pos=new URLSearchParams(location.search).get('pos')||'left';$('controller').classList.add('hidden');$('overlayScreen').classList.remove('hidden');if(dbg)$('dbg').classList.remove('hidden');document.body.style.background='transparent';document.documentElement.style.background='transparent'}render();
 if(ov){window.addEventListener('resize',layoutOverlay);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(layoutOverlay)}
 $('ver').textContent=VER;
 
 const SERVER_ROSTER = new Map([[1, "Leigha Simon"], [2, "Mae Taylor"], [4, "Madaleigh Emig"], [6, "Ellis Wheelock"], [8, "Evelyn Meek"], [10, "Addison Sinclair"], [12, "Emma Butler"], [13, "Jaycee Cloud"], [19, "Taylor Daman"], [25, "Addison Cummings"], [29, "Sylvia Nelson"]]);
-let serverSeen='',serverActive='',serverUntil=0;
-function serverBlocked(now){return s.finished||s.toUntil>now||!!s.broadcastMode||['playGraphic','pointAlert','timeout','recap','momentum','broadcastPanel','dinnerBanner'].some(id=>!$(id).classList.contains('hidden'));}
-function serverTick(){const now=Date.now(),e=s.serverEvent,el=$('serverBanner');const valid=e&&e.id&&e.matchId===s.matchId&&e.set===s.set&&SERVER_ROSTER.has(Number(e.number))&&Number.isFinite(Number(e.at))&&Math.abs(now-Number(e.at))<20000;
+let serverSeen='',serverActive='',serverUntil=0,serverPending=null;
+function serverBlocked(now){return s.finished||s.toUntil>now||['playGraphic','pointAlert','timeout','recap','intermission','momentum','broadcastPanel','dinnerBanner'].some(id=>!$(id).classList.contains('hidden'));}
+function serverTick(){const now=Date.now(),e=s.serverEvent,el=$('serverBanner');
  const hide=()=>{if(serverActive){el.classList.add('hidden');serverActive='';serverUntil=0;layoutOverlay()}};
- if(!valid||serverBlocked(now)){hide();return}
- if(serverActive&&now>=serverUntil)hide();
- if(e.id===serverSeen)return;
- serverSeen=e.id;serverActive=e.id;serverUntil=now+5000;hsHide();el.querySelector('.server-number').textContent='#'+e.number;el.querySelector('strong').textContent=SERVER_ROSTER.get(Number(e.number));const face=el.querySelector('.server-face');el.classList.remove('hidden');face.style.animation='none';void face.offsetWidth;face.style.animationDelay='0ms';face.style.animation='';layoutOverlay();}
+ if(e&&e.id&&e.id!==serverSeen){serverSeen=e.id;if(SERVER_ROSTER.has(Number(e.number))&&String(e.matchId||'')===String(s.matchId||'')&&Number(e.set)===Number(s.set)){serverPending={...e,received:now};serverDiagnostic='received #'+e.number;}else serverDiagnostic='event rejected: roster or match mismatch';}
+ if(serverActive&&(now>=serverUntil||serverBlocked(now)))hide();
+ if(serverPending&&(now-serverPending.received>20000||String(serverPending.matchId||'')!==String(s.matchId||'')||Number(serverPending.set)!==Number(s.set))){serverPending=null;serverDiagnostic='pending event expired';}
+ if(serverPending&&!serverBlocked(now)){const p=serverPending;serverPending=null;serverActive=p.id;serverUntil=now+5000;hsHide();el.querySelector('.server-number').textContent='#'+p.number;el.querySelector('strong').textContent=SERVER_ROSTER.get(Number(p.number));const face=el.querySelector('.server-face');el.classList.remove('hidden');face.style.animation='none';void face.offsetWidth;face.style.animation='';serverDiagnostic='displaying #'+p.number;layoutOverlay();}else if(serverPending)serverDiagnostic='waiting for active graphic';
+ if(dbg)updateDebug();
+}
 function serverButtonsTick(){const e=s.serverEvent;for(const b of $('serverButtons').querySelectorAll('button')){b.disabled=!!s.finished;b.classList.toggle('active',!!e&&e.number===Number(b.dataset.server)&&e.matchId===s.matchId&&e.set===s.set&&Date.now()-e.at<5000&&!s.finished)}}
 $('serverButtons').addEventListener('click',ev=>{const b=ev.target.closest('button[data-server]');if(!b||s.finished)return;const number=Number(b.dataset.server);if(!SERVER_ROSTER.has(number))return;if(!s.matchId)s.matchId=eventId();s.serverEvent={number,id:eventId(),at:Date.now(),matchId:s.matchId,set:s.set};save();serverButtonsTick()});
-if(ov)setInterval(serverTick,100);else setInterval(serverButtonsTick,200);
+if(ov){setInterval(serverTick,100);if(new URLSearchParams(location.search).get('serveTest')==='1')setTimeout(()=>{s.serverEvent={number:1,id:eventId(),matchId:s.matchId,set:s.set,at:Date.now()};serverTick()},1500);}else setInterval(serverButtonsTick,200);
 
 if(ov)setInterval(historicalTick,100);
 if(ov){let momentumWindow=false;setInterval(()=>{const elapsed=Date.now()-Number(s.completedAt),active=!!s.finished&&elapsed>=8000&&elapsed<18000;if(active!==momentumWindow){momentumWindow=active;render()}},100);let lastRaw=localStorage.getItem('vb-live-state');setInterval(()=>{let r=localStorage.getItem('vb-live-state');if(r!==lastRaw){lastRaw=r;s=load()||s;render()}},400)}
@@ -527,7 +530,7 @@ function setFbStatus(t){let el=$('fbStatus');if(el)el.textContent=t}
 function applyRemoteState(v){if(!v||typeof v!=='object')return;applyingRemote=true;try{s={...D(),...v,undo:Array.isArray(v.undo)?v.undo:[],history:Array.isArray(v.history)?v.history:[],rallyLog:v.rallyLog&&typeof v.rallyLog==='object'?v.rallyLog:{}};localStorage.setItem('vb-live-state',JSON.stringify(s));render()}finally{applyingRemote=false}}
 function attachFirebaseListener(){if(fbListener)firebaseRef.off('value',fbListener);fbListener=snap=>{let v=snap.val();if(v)applyRemoteState(v)};firebaseRef.on('value',fbListener,e=>setFbStatus('Read error: '+e.message))}
 if(window.firebase){try{if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);firebaseAuth=firebase.auth();firebaseDb=firebase.database();firebaseRef=firebaseDb.ref('volleyball-live/current');firebaseDb.ref('match-center/tournaments').on('value',snap=>{tcEntries=snap.val()||{};tcOptions();render()},e=>{$('tcStatus').textContent=e.message});firebaseDb.ref('match-center/matches').on('value',snap=>{poolArchive=snap.val()||{};render()});
- if(ov){let firstFirebaseSnapshot=true;setFbStatus('Connecting overlay…');firebaseRef.on('value',snap=>{if(snap.exists()){const v=snap.val();if(firstFirebaseSnapshot&&v.playEvent&&v.playEvent.id!==seenPlay){const age=Date.now()-Number(v.playEvent.at);if(!Number.isFinite(age)||age>15000||age< -15000){seenPlay=v.playEvent.id;playDiagnostic='old startup event skipped'}}if(firstFirebaseSnapshot&&v.serverEvent&&Math.abs(Date.now()-Number(v.serverEvent.at))>5000)serverSeen=v.serverEvent.id;if(firstFirebaseSnapshot){for(const [key,skip] of [['pointEvent',id=>seenPoint=id],['winEvent',id=>seenWin=id]]){const e=v[key];if(e&&(!Number.isFinite(Number(e.at))||Math.abs(Date.now()-Number(e.at))>15000))skip(e.id)}}applyRemoteState(v)}firstFirebaseSnapshot=false;setFbStatus('Live overlay connected')},e=>setFbStatus('Overlay sync error: '+e.message));}
+ if(ov){let firstFirebaseSnapshot=true;setFbStatus('Connecting overlay…');firebaseRef.on('value',snap=>{if(snap.exists()){const v=snap.val();if(firstFirebaseSnapshot&&v.playEvent&&v.playEvent.id!==seenPlay){const age=Date.now()-Number(v.playEvent.at);if(!Number.isFinite(age)||age>15000||age< -15000){seenPlay=v.playEvent.id;playDiagnostic='old startup event skipped'}}if(firstFirebaseSnapshot&&v.serverEvent)serverSeen=v.serverEvent.id;if(firstFirebaseSnapshot){for(const [key,skip] of [['pointEvent',id=>seenPoint=id],['winEvent',id=>seenWin=id]]){const e=v[key];if(e&&(!Number.isFinite(Number(e.at))||Math.abs(Date.now()-Number(e.at))>15000))skip(e.id)}}applyRemoteState(v)}firstFirebaseSnapshot=false;setFbStatus('Live overlay connected')},e=>setFbStatus('Overlay sync error: '+e.message));}
  else{
   $('fbLogin').onclick=async()=>{let email=$('fbEmail').value.trim(),password=$('fbPassword').value;if(!email||!password){setFbStatus('Enter email and password');return}setFbStatus('Signing in…');try{await firebaseAuth.signInWithEmailAndPassword(email,password)}catch(e){setFbStatus('Sign-in failed: '+e.message)}};
   $('fbLogout').onclick=()=>firebaseAuth.signOut().catch(e=>setFbStatus('Sign-out error: '+e.message));
