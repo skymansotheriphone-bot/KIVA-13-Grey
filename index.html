@@ -252,6 +252,12 @@ input[type=color]{padding:4px;height:43px}
 .stage.breakMode #bug,.stage.breakMode #tournamentBanner{opacity:0!important;pointer-events:none}
 .stage:not(.breakMode) #tournamentBanner{transition:opacity 1.2s linear}
 .stage.topGraphicActive #tournamentBanner{transition:none}
+/* V11: stationary New Set crossfade (2s out, 1s overlap, 2s in). */
+#intermission.out.newSetFade .im-wrap{animation:newSetReportFade 2s ease-in-out both}
+@keyframes newSetReportFade{from{opacity:1;transform:none}to{opacity:0;transform:none}}
+.stage.newSetFade:not(.breakMode) #bug,.stage.newSetFade:not(.breakMode) #tournamentBanner{transition:opacity 2s ease-in-out 1s}
+.stage.newSetFade.topGraphicActive #tournamentBanner{transition:none}
+@media(prefers-reduced-motion:reduce){.stage.newSetFade:not(.breakMode) #bug,.stage.newSetFade:not(.breakMode) #tournamentBanner{transition:none}}
 </style></head><body>
 <div id="controller"><header><b>VOLLEYBALL LIVE · BROADCAST CONTROL</b></header><main>
 <div class="toolbar"><button class="primary" id="openOverlay">Open broadcast overlay ↗</button><button id="undo">↶ Undo</button><button class="primary" id="newSet" disabled>NEW SET</button><button class="danger" id="reset">Reset match</button></div>
@@ -410,8 +416,8 @@ function startNewSet(){if(!s.awaitingSet||s.finished)return;snap();s.awaitingSet
 $('newSet').onclick=startNewSet;
 const imTournaments=["MAVA Kickoff Classic","KIVA Icebreaker","Midwest Grand Prix","Union Classic","Legacy Super Slam","MAVA Club Challenge","Bluegrass","KIVA Thoroughbred Challenge","MAVA Fireworks Classic","Showdown in the Smokies","Munciana Classic","KIVA May Classic","Players Championship"];
 function intermissionMarkup(x){const n=x.history.length,t=String(x.tournamentName|| (x.tournamentId!=null?imTournaments[x.tournamentId]: '')||'').trim(),h=x.homeSets,a=x.awaySets,lead=h===a?'Match tied '+h+'–'+a:(h>a?x.home:x.away)+' leads '+Math.max(h,a)+'–'+Math.min(h,a),kiva=/kiva/i.test(x.home),story=t&&kiva?'KIVA: Seeking gold at the '+t:'Next up: Set '+x.set;const row=(side,name)=>'<span class="im-name">'+esc(name)+'</span>'+x.history.map(v=>'<span class="im-score'+(v[side]>v[side==='h'?'a':'h']?' w':'')+'">'+esc(v[side])+'</span>').join('');return '<div class="im-wrap"><div class="im-header">'+esc(t?t+' · Intermission Report':'Volleyball · Intermission Report')+'</div><div class="im-body"><div class="im-logo">'+rcLogo(x.homeLogo,(x.home||'?')[0])+'</div><div class="im-grid" style="--n:'+n+'"><span></span>'+x.history.map((_,i)=>'<span class="im-label">SET '+(i+1)+'</span>').join('')+row('h',x.home)+row('a',x.away)+'</div><div class="im-status"><b>End of Set '+n+'</b>'+esc(lead)+'</div></div><div class="im-footer">'+esc(story)+'</div></div>'}
-let imKey='',imTimer;
-function renderIntermission(active,instant){const el=$('intermission');if(!active){if(instant){clearTimeout(imTimer);el.className='hidden';imKey='';return}if(el.classList.contains('hidden')||el.classList.contains('out'))return;el.className='out';imTimer=setTimeout(()=>{el.className='hidden';imKey=''},350);return}clearTimeout(imTimer);const markup=intermissionMarkup(s);if(markup!==imKey||el.classList.contains('out')||el.classList.contains('hidden')){el.innerHTML=markup;imKey=markup;el.className='in'}}
+let imKey='',imTimer,previousBreak=null,newSetFadeTimer;
+function renderIntermission(active,instant,slow=false){const el=$('intermission');if(!active){if(slow&&!el.classList.contains('hidden')){clearTimeout(imTimer);el.className='out newSetFade';imTimer=setTimeout(()=>{el.className='hidden';imKey=''},2000);return}if(el.classList.contains('newSetFade')&&!instant)return;if(instant){clearTimeout(imTimer);el.className='hidden';imKey='';return}if(el.classList.contains('hidden')||el.classList.contains('out'))return;el.className='out';imTimer=setTimeout(()=>{el.className='hidden';imKey=''},350);return}clearTimeout(imTimer);const markup=intermissionMarkup(s);if(markup!==imKey||el.classList.contains('out')||el.classList.contains('hidden')){el.innerHTML=markup;imKey=markup;el.className='in'}}
 
 function render(changed){syncBugLayoutFields();syncSettingsFields();syncSchedule();$('hn').textContent=s.home;$('an').textContent=s.away;$('hscore').textContent=s.homeScore;$('ascore').textContent=s.awayScore;$('hs').textContent=s.homeSets+' SETS WON';$('as').textContent=s.awaySets+' SETS WON';$('ht').textContent='Timeouts: '+s.timeoutsHome;$('at').textContent='Timeouts: '+s.timeoutsAway;$('hserve').textContent=s.serve==='home'?'● SERVING':'';$('aserve').textContent=s.serve==='away'?'● SERVING':'';$('setlabel').textContent='SET '+s.set;$('formatlabel').textContent=s.finished?'MATCH COMPLETE':'Best of '+s.format;$('hc').style.borderTopColor=s.homeColor;$('ac').style.borderTopColor=s.awayColor;document.documentElement.style.setProperty('--blue',s.homeColor);document.documentElement.style.setProperty('--red',s.awayColor);logo($('hl'),s.homeLogo,s.home[0].toUpperCase());logo($('al'),s.awayLogo,s.away[0].toUpperCase());$('newSet').disabled=!s.awaitingSet||s.finished;for(const id of ['hp','ap','hm','am','th','ta','aceBtn','blockBtn'])$(id).disabled=!!(s.finished||s.awaitingSet);$('history').innerHTML='';s.history.forEach((x,i)=>{let e=document.createElement('span');e.className='chip';e.textContent='S'+(i+1)+' '+x.h+'–'+x.a;$('history').append(e)});
 const ovs=$('overlayScreen').style,hc=s.homeColor||'#1769aa',ac=s.awayColor||'#b72b3c',st=s.finished?'':state();
@@ -423,12 +429,16 @@ ticks($('oht'),s.timeoutsHome,s.timeoutLimit);ticks($('oat'),s.timeoutsAway,s.ti
 $('opoint').textContent=st;const tb=$('tournamentBanner');tb.querySelector('span').textContent=String(s.tournamentName||'').toUpperCase();tb.classList.toggle('hidden',!s.tournamentName);tb.parentElement.classList.toggle('hasTournament',!!s.tournamentName);$('opoint').className='pill'+(st==='MATCH POINT'?' match':'');$('oseries').textContent=series();
 ologo($('ohl'),s.homeLogo,s.home[0].toUpperCase());ologo($('oal'),s.awayLogo,s.away[0].toUpperCase());
 if(ov){
- document.querySelector('.stage').classList.toggle('breakMode',!!(s.awaitingSet||s.finished));
+ const stage=document.querySelector('.stage'), newSetFade=!!(previousBreak&&previousBreak.awaiting&&!s.awaitingSet&&!s.finished&&previousBreak.set===s.set&&previousBreak.matchId===(s.matchId||'')&&previousBreak.history===s.history.length);
+ previousBreak={awaiting:!!s.awaitingSet,set:s.set,matchId:s.matchId||'',history:s.history.length};
+ if(s.awaitingSet||s.finished){clearTimeout(newSetFadeTimer);stage.classList.remove('newSetFade');}
+ if(newSetFade){clearTimeout(newSetFadeTimer);stage.classList.add('newSetFade');newSetFadeTimer=setTimeout(()=>stage.classList.remove('newSetFade'),3100);}
+ stage.classList.toggle('breakMode',!!(s.awaitingSet||s.finished));
  const now=Date.now(), final=!!s.finished&&s.history.length>0, activeTo=!final&&s.toUntil>now, intermission=!activeTo&&intermissionActive(s), activeRecap=false;
  const phase=final&&!clearedCurrent(s)?postMatchPhase(now-Number(s.completedAt)):0;const autoUpcoming=phase===2&&futureScheduleRows().length>0;const mode=autoUpcoming?'autoUpcoming':!activeTo&&!intermission&&!activeRecap&&(s.broadcastMode==='intro'||s.broadcastMode==='upcoming'&&scheduleRows().length)?s.broadcastMode:null;const momentum=phase===1&&!mode;const rk=final&&!clearedCurrent(s)&&!momentum&&!mode?'final:'+JSON.stringify([s.history,s.home,s.away,s.homeColor,s.awayColor]):activeRecap?'recap:'+s.recapUntil:'';
  const tk=activeTo?String(s.toUntil)+':'+s.toN:'';
  if(tk!==seenTo){seenTo=tk;if(tk)startTimeout();else hideTimeout(true)}else if(activeTo)renderRecent();
- if(rk!==seenRecap){seenRecap=rk;if(rk)showRecap(Math.max(0,s.recapUntil-now));else if(momentum||mode){clearTimeout(rcT1);clearTimeout(rcT2);$('recap').className='recap hidden'}else hideRecap()}renderIntermission(intermission,final||activeTo||!s.awaitingSet);renderMomentum(momentum);renderBroadcast(mode);renderPoint(final||activeTo||intermission||activeRecap||!!mode);renderWin();renderDinner(now);
+ if(rk!==seenRecap){seenRecap=rk;if(rk)showRecap(Math.max(0,s.recapUntil-now));else if(momentum||mode){clearTimeout(rcT1);clearTimeout(rcT2);$('recap').className='recap hidden'}else hideRecap()}renderIntermission(intermission,final||activeTo||(!s.awaitingSet&&!$('intermission').classList.contains('newSetFade')),newSetFade&&!activeTo);renderMomentum(momentum);renderBroadcast(mode);renderPoint(final||activeTo||intermission||activeRecap||!!mode);renderWin();renderDinner(now);
  const manualPlay=s.playEvent&&(s.playEvent.kind==='ace'||s.playEvent.kind==='block');
  if((final||activeTo||intermission||activeRecap||mode)&&!(manualPlay&&!activeTo&&!mode)){clearPlay();if(s.playEvent&&s.playEvent.id!==seenPlay){seenPlay=s.playEvent.id;playDiagnostic=s.playEvent.kind.toUpperCase()+' suppressed by '+(final?'final':activeTo?'timeout':'recap')}}else renderPlay();
 }
@@ -636,7 +646,7 @@ if(window.firebase){try{if(!firebase.apps.length)firebase.initializeApp(firebase
  const stage=document.querySelector('#overlayScreen .stage');
  const ids=['recap','timeout','pointAlert','historicalBanner','serverBanner','playGraphic','intermission'];
  const elements=ids.map(id=>document.getElementById(id));
- function sync(){stage.classList.toggle('topGraphicActive',elements.some(el=>!el.classList.contains('hidden')&&(el.id!=='playGraphic'||el.classList.contains('above'))));}
+ function sync(){stage.classList.toggle('topGraphicActive',elements.some(el=>!el.classList.contains('hidden')&&(el.id!=='playGraphic'||el.classList.contains('above'))&&!(el.id==='intermission'&&el.classList.contains('newSetFade'))));}
  const observer=new MutationObserver(sync);
  elements.forEach(el=>observer.observe(el,{attributes:true,attributeFilter:['class']}));
  sync();
