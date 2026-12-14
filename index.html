@@ -242,6 +242,12 @@ input[type=color]{padding:4px;height:43px}
 #pointAlert.brush.comeback .comeback-copy small{font-size:.83em;font-weight:700;letter-spacing:.025em;padding-top:.12em}
 @keyframes comebackSlide{0%{transform:translateX(-105%)}12%,88%{transform:translateX(0)}100%{transform:translateX(-105%)}}
 @media(prefers-reduced-motion:reduce){#pointAlert.brush.comeback .brush-face{animation:none}}
+
+/* V11: preserve original artwork; flush upper banners and restore tournament opacity. */
+#tournamentBanner{opacity:1;transition:opacity 1.2s linear}
+.stage.topGraphicActive #tournamentBanner{opacity:0;transition:none}
+.stage .recap,.stage .timeout,.stage #pointAlert,.stage #pointAlert.brush,.stage #historicalBanner,.stage #serverBanner,.stage #playGraphic.above{bottom:100%;margin-bottom:0!important}
+@media(prefers-reduced-motion:reduce){#tournamentBanner{transition:none}}
 </style></head><body>
 <div id="controller"><header><b>VOLLEYBALL LIVE · BROADCAST CONTROL</b></header><main>
 <div class="toolbar"><button class="primary" id="openOverlay">Open broadcast overlay ↗</button><button id="undo">↶ Undo</button><button class="danger" id="reset">Reset match</button></div>
@@ -378,7 +384,7 @@ function renderPlay(){const e=s.playEvent,el=$('playGraphic');if(!e){clearPlay()
  // Start a full animation on the receiving overlay, once per ID.
  seenPlay=e.id;clearPlay();el.style.color=e.kind==='run'&&/^#[0-9a-f]{6}$/i.test(e.color)?e.color:'';const rh=Number.isSafeInteger(e.runHome)&&e.runHome>=5?e.runHome:5,ra=e.runAway===1?1:0;el.innerHTML=e.kind==='run'?playArt.run.replace('RUN_SCORE',rh+'–'+ra):playArt[e.kind];void el.offsetWidth;
  const room=$('bug').getBoundingClientRect().left,needed=parseFloat(getComputedStyle(el.parentElement).fontSize)*8.5;
- el.className=e.kind+(room<needed?' above':'');playDiagnostic=e.kind.toUpperCase()+' received / shown';
+ el.className=e.kind+(e.kind==='run'&&room<needed?' above':'');playDiagnostic=e.kind.toUpperCase()+' received / shown';
  playTimer=setTimeout(()=>{el.className='hidden';playDiagnostic=e.kind.toUpperCase()+' received / complete';updateDebug()},e.kind==='run'?5000:3000)}
 function makePlay(kind,run){return {kind,id:eventId(),at:Date.now(),...(kind==='run'?{color:s.homeColor,runHome:run.home,runAway:run.away}:{})}}
 // The one-away window starts with home points before the most recent away point.
@@ -499,18 +505,20 @@ function layoutOverlay(){
   const width=stage.getBoundingClientRect().width;
   let stack=stage.offsetHeight+4.5*f; // reserve room for a play graphic above the banner
   for(const id of ['timeout','recap','historicalBanner','serverBanner']){const el=$(id);if(!el.classList.contains('hidden'))stack=Math.max(stack,stage.offsetHeight+el.offsetHeight+.55*f)}
-  const dinnerReserve=$('dinnerBanner').classList.contains('active')?8*f:0;const ratio=Math.min(1,(W-2*mx)/Math.max(1,width+dinnerReserve),(H-2*my)/Math.max(1,stack));
+  const dinnerReserve=8.5*f;const ratio=Math.min(1,(W-2*mx)/Math.max(1,width+dinnerReserve),(H-2*my)/Math.max(1,stack));
   if(ratio>=.999)break;f*=ratio*.995;
  }
  stage.style.fontSize=f+'px';
  stage.style.marginLeft='';stage.style.marginRight='';stage.style.left='';stage.style.right='';stage.style.transform='';
  if($('dinnerBanner').classList.contains('active')){const width=stage.getBoundingClientRect().width, left=stage.getBoundingClientRect().left;stage.style.left=Math.max(mx+8*f,Math.min(left,W-mx-width))+'px';stage.style.right='auto';stage.style.transform='none';}
+ const safeWidth=stage.getBoundingClientRect().width, safeLeft=stage.getBoundingClientRect().left;
+ if(safeLeft<mx+8.5*f){stage.style.left=Math.min(W-mx-safeWidth,mx+8.5*f)+'px';stage.style.right='auto';stage.style.transform='none';}
  const tb=$('tournamentBanner'),txt=tb.querySelector('span');txt.style.transform='';if(!tb.classList.contains('hidden'))txt.style.transform='scaleX('+Math.min(1,(tb.clientWidth-parseFloat(getComputedStyle(tb).paddingLeft)-parseFloat(getComputedStyle(tb).paddingRight))/Math.max(1,txt.scrollWidth))+')';
  // Place the play graphic to the left when safe, otherwise above the left edge.
  stage.dataset.appliedSize=String(Math.round(100*f/base));
  stage.dataset.canvas=W+'x'+H;
  const play=$('playGraphic'),room=stage.getBoundingClientRect().left;
- if(!play.classList.contains('hidden'))play.classList.toggle('above',room<mx+f*10);
+ if(!play.classList.contains('hidden'))play.classList.toggle('above',play.classList.contains('run')&&room<mx+f*10);
  // Fixed report panels remain independently centered, clear of the resized scorebug.
  const bottom=Math.max(H*.13,my+stage.offsetHeight+Math.max(10,f*1.8)+($('serverBanner').classList.contains('hidden')?0:$('serverBanner').offsetHeight+f));
  for(const id of ['momentum','broadcastPanel','intermission']){
@@ -614,4 +622,15 @@ if(window.firebase){try{if(!firebase.apps.length)firebase.initializeApp(firebase
   firebaseAuth.onAuthStateChanged(async user=>{firebaseUser=user;if(!user){if(fbListener)firebaseRef.off('value',fbListener);fbListener=null;setFbStatus('Not connected');return}setFbStatus('Loading match…');try{let snap=await firebaseRef.once('value');if(snap.exists())applyRemoteState(snap.val());else await firebaseRef.set(s);attachFirebaseListener();setFbStatus('Synced · '+user.email)}catch(e){setFbStatus('Sync error: '+e.message)}});
  }
  }catch(e){setFbStatus('Firebase error: '+e.message)}}else setFbStatus('Firebase SDK did not load');
+
+// Observe visibility changes, including timer-driven exits and overlapping banners.
+(function tournamentTransition(){
+ const stage=document.querySelector('#overlayScreen .stage');
+ const ids=['recap','timeout','pointAlert','historicalBanner','serverBanner','playGraphic'];
+ const elements=ids.map(id=>document.getElementById(id));
+ function sync(){stage.classList.toggle('topGraphicActive',elements.some(el=>!el.classList.contains('hidden')&&(el.id!=='playGraphic'||el.classList.contains('above'))));}
+ const observer=new MutationObserver(sync);
+ elements.forEach(el=>observer.observe(el,{attributes:true,attributeFilter:['class']}));
+ sync();
+})();
 </script></body></html>
