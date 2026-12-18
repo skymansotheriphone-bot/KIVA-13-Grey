@@ -627,9 +627,9 @@ function hsSkillCandidates(archive,current){const eligible=hsArchiveRows(archive
  for(const [field,unit,kind,limit] of [['aces','ace','ace',10],['blocks','block','block',5]]){
   const values=rows.map(r=>r[field]),total=values.reduce((a,b)=>a+b,0),high=Math.max(...values),hits=values.filter(v=>v>=limit).length,plural=n=>unit+(n===1?'':'s');
   const add=(suffix,text)=>out.push({key:'season-'+kind+'-'+suffix,kind,text});
+  add('average',`KIVA is averaging ${(total/rows.length).toFixed(1)} ${field} per ${partial?'tracked ':''}match`);
   if(total>0){
    add('total',`KIVA has recorded ${total} ${plural(total)} in tracked matches this season`);
-   add('average',`KIVA is averaging ${(total/rows.length).toFixed(1)} ${field} per ${partial?'tracked ':''}match`);
    if(hits)add('threshold',kind==='ace'?`KIVA has recorded double-digit aces in ${hits} ${hits===1?'match':'matches'} this season`:`KIVA has recorded 5 or more blocks in ${hits} ${hits===1?'match':'matches'} this season`);
    add('high',`KIVA's ${partial?'tracked ':''}season high is ${high} ${plural(high)} in a completed match`);
   }
@@ -639,12 +639,20 @@ function hsSkillCandidates(archive,current){const eligible=hsArchiveRows(archive
 }
 // Queue the actual receiving-overlay ace/block graphic, not the controller's timestamp.
 let hsPending=[],hsClearSeen='';
-function hsQueuePlay(e){if(!e||!['ace','block'].includes(e.kind)||s.finished||s.awaitingSet||s.gmPractice||s.practice||s.testMode||hsNorm(s.home)!=='kiva13grey'||hsNorm(s.away)==='testteam'||!s.matchId)return;const match=String(s.matchId),set=Number(s.set);hsPending=hsPending.filter(p=>p.match===match&&p.set===set&&p.kind!==e.kind);hsPending.push({kind:e.kind,match,set,at:Date.now(),id:e.id})}
+function hsAverageKey(kind){return 'season-'+kind+'-average'}
+function hsQueuePlay(e){if(!e||!['ace','block'].includes(e.kind)||s.finished||s.gmPractice||s.practice||s.testMode||hsNorm(s.home)!=='kiva13grey'||hsNorm(s.away)==='testteam'||!s.matchId)return;const match=String(s.matchId),set=Number(s.set);
+ // Retain the first play until its average has been shown; later events cannot replace it.
+ const shown=hsMatch===match&&hsLedger.used.includes(hsAverageKey(e.kind));
+ hsPending=hsPending.filter(p=>p.match===match);
+ if(!shown&&hsPending.some(p=>p.kind===e.kind))return;
+ hsPending=hsPending.filter(p=>p.kind!==e.kind);hsPending.push({kind:e.kind,match,set,at:Date.now(),id:e.id})}
 function hsChooseStat(history,skills,live,pending,usedMatch,usedSet,leading){
  const fresh=c=>!usedMatch.includes(c.key),freshSet=c=>!usedSet.includes(c.key);
  const recent=[...pending].reverse();
- // Prefer a genuine new record celebration, then the matching average after a play.
- for(const p of recent){const related=skills.filter(c=>c.kind===p.kind&&fresh(c)),record=related.find(c=>c.key.endsWith('-record')),average=leading&&related.find(c=>c.key.endsWith('-average'));if(record||average)return {candidate:record||average,pending:p};}
+ // First ace and block averages are mandatory priority once per match, even while trailing.
+ for(const p of pending){const average=skills.find(c=>c.key===hsAverageKey(p.kind)&&fresh(c));if(average)return {candidate:average,pending:p};}
+ // A live season record can still follow a later play if an ordinary slot is free.
+ for(const p of recent){const record=skills.find(c=>c.kind===p.kind&&fresh(c)&&c.key.endsWith('-record'));if(record)return {candidate:record,pending:p}}
  // Keep comeback stats available while behind; don't give unrelated historical stats when trailing.
  const comeback=history.find(c=>c.key==='first-set'&&fresh(c));if(comeback)return {candidate:comeback,pending:null};
  const seasonRecords=skills.filter(c=>c.key.endsWith('-record')&&fresh(c));if(seasonRecords.length)return {candidate:seasonRecords[0],pending:null};
@@ -656,8 +664,10 @@ let hsMatch='',hsLedger={last:0,used:[],counts:{},setUsed:{}},hsUntil=0,hsSet=0;
 function hsHide(){ $('historicalBanner').classList.add('hidden');hsUntil=0; }
 function hsEligible(now){return !(s.graphicsClear&&now-Number(s.graphicsClear.at)<5000)&&hsNorm(s.home)==='kiva13grey'&&!!s.matchId&&!s.finished&&!s.awaitingSet&&!s.gmPractice&&!s.practice&&!s.testMode&&hsNorm(s.away)!=='testteam'&&s.homeScore+s.awayScore>=1&&!s.broadcastMode&&!(s.toUntil>now)&&!intermissionActive(s)&&!pointStatus()&&['serverBanner','playGraphic','pointAlert','timeout','recap','intermission','momentum','broadcastPanel','dinnerBanner'].every(id=>$(id).classList.contains('hidden'))&&!(s.serverEvent&&s.serverEvent.matchId===s.matchId&&s.serverEvent.set===s.set&&now-Number(s.serverEvent.at)<5000)&&!(s.playEvent&&now-Number(s.playEvent.at)<5000)&&!(s.pointEvent&&now-Number(s.pointEvent.at)<6000);}
 function historicalTick(){if(!ov)return;const now=Date.now(),id=String(s.matchId||'');if(id!==hsMatch){hsHide();hsMatch=id;hsLedger={last:0,used:[],counts:{},setUsed:{}};hsPending=hsPending.filter(p=>p.match===id);try{const saved=JSON.parse(localStorage.getItem('vb-historical-'+id)||'null');if(saved&&Array.isArray(saved.used)&&saved.counts)hsLedger={...hsLedger,...saved}}catch(e){}}
- const clear=s.graphicsClear?.id||'';if(clear!==hsClearSeen){hsClearSeen=clear;if(clear)hsPending=[];}
- hsPending=hsPending.filter(p=>p.match===id&&p.set===Number(s.set)&&now-p.at<=20000&&!s.awaitingSet&&!s.finished);
+ const avgStillDue=p=>!hsLedger.used.includes(hsAverageKey(p.kind));
+ const clear=s.graphicsClear?.id||'';if(clear!==hsClearSeen){hsClearSeen=clear;if(clear)hsPending=hsPending.filter(avgStillDue);}
+ // First-play averages survive higher-priority graphics and set breaks; ordinary follow-ups expire.
+ hsPending=hsPending.filter(p=>p.match===id&&!s.finished&&(avgStillDue(p)||(p.set===Number(s.set)&&now-p.at<=20000&&!s.awaitingSet)));
  if(!hsEligible(now)||hsUntil&&hsSet!==s.set){hsHide();return}if(hsUntil){if(now>=hsUntil)hsHide();else return}
  const count=Number(hsLedger.counts[s.set])||0,target=s.set===s.format?s.finalTarget:s.target,progress=Math.max(s.homeScore,s.awayScore),thresholds=[3,Math.floor(target*.32),Math.floor(target*.56),Math.floor(target*.76)];
  if(count>=HS_PER_SET||now-hsLedger.last<HS_COOLDOWN||(!hsPending.length&&progress<thresholds[count]))return;
@@ -666,7 +676,12 @@ function historicalTick(){if(!ov)return;const now=Date.now(),id=String(s.matchId
  // Everything (including a season record) still shares the exact same four-per-set ledger.
  const chosen=hsChooseStat(history,skills,live,hsPending,hsLedger.used,used,leading);if(!chosen)return;
  if(!chosen.pending&&progress<thresholds[count])return;
- const next=chosen.candidate;if(chosen.pending)hsPending=hsPending.filter(p=>p.id!==chosen.pending.id);
+ const next=chosen.candidate,requiredAverage=!!chosen.pending&&next.key===hsAverageKey(chosen.pending.kind);
+ // Reserve as many of the four slots as there are not-yet-shown, available averages.
+ // If the first ace/block is late, the earlier random banners cannot use those slots.
+ const reserved=skills.filter(c=>c.key.endsWith('-average')&&!hsLedger.used.includes(c.key)).length;
+ if(!requiredAverage&&count>=HS_PER_SET-reserved)return;
+ if(chosen.pending)hsPending=hsPending.filter(p=>p.id!==chosen.pending.id);
  hsLedger.last=now;hsLedger.used.push(next.key);hsLedger.setUsed[s.set]=[...used,next.key];hsLedger.counts[s.set]=count+1;try{localStorage.setItem('vb-historical-'+id,JSON.stringify(hsLedger))}catch(e){}
  const el=$('historicalBanner');el.querySelector('.hs-copy').textContent=next.text;el.classList.remove('hidden');hsUntil=now+HS_DURATION;hsSet=s.set;layoutOverlay();
 }
