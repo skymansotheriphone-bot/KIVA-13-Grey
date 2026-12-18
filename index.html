@@ -393,7 +393,7 @@ function renderPlay(){const e=s.playEvent,el=$('playGraphic');if(!e){clearPlay()
  // Do not compare the controller clock to the overlay clock for live events.
  // Start a full animation on the receiving overlay, once per ID.
  seenPlay=e.id;if(e.kind==='run'&&!el.classList.contains('hidden')&&(el.classList.contains('ace')||el.classList.contains('block'))){playDiagnostic='RUN suppressed during ACE/BLOCK';return;}clearPlay();el.style.color=e.kind==='run'&&/^#[0-9a-f]{6}$/i.test(e.color)?e.color:'';const rh=Number.isSafeInteger(e.runHome)&&e.runHome>=5?e.runHome:5,ra=e.runAway===1?1:0;el.innerHTML=e.kind==='run'?playArt.run.replace('RUN_SCORE',rh+'–'+ra):playArt[e.kind];void el.offsetWidth;
- el.className=e.kind;playDiagnostic=e.kind.toUpperCase()+' received / shown';
+ el.className=e.kind;playDiagnostic=e.kind.toUpperCase()+' received / shown';hsQueuePlay(e);
  playTimer=setTimeout(()=>{el.className='hidden';playDiagnostic=e.kind.toUpperCase()+' received / complete';updateDebug()},e.kind==='run'?5000:3000)}
 function makePlay(kind,run){return {kind,id:eventId(),at:Date.now(),...(kind==='run'?{color:s.homeColor,runHome:run.home,runAway:run.away}:{})}}
 // The one-away window starts with home points before the most recent away point.
@@ -585,14 +585,15 @@ $('gmWarmup').onclick=async()=>{
 
 
 // Historical broadcast statistics: read-only archive, overlay-local scheduling.
-const HS_COOLDOWN=12000, HS_DURATION=8000, HS_PER_SET=3;
+const HS_COOLDOWN=12000, HS_DURATION=8000, HS_PER_SET=4;
 const hsNorm=n=>String(n||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 // Never show a rounded percentage of 50% or less, even if the exact ratio is just above half.
 function hsPositivePercent(w,total){if(!Number.isFinite(w)||!Number.isFinite(total)||total<=0||w<0||w>total||w*2<=total)return null;const p=Math.round(100*w/total);return p>50?p:null}
 function hsSetWin(set,home=true){if(!set||set.h==null||set.a==null||set.h===''||set.a==='')return null;const h=Number(set.h),a=Number(set.a);if(!Number.isInteger(h)||!Number.isInteger(a)||h<0||a<0||h===a)return null;return home?h>a:a>h}
+function hsArchiveRows(archive,current){const team=hsNorm(current.home);return Object.entries(archive||{}).filter(([id,m])=>{if(!m||String(id)===String(current.matchId||'')||m.gmPractice||m.practice||m.testMode||!(Number(m.completedAt)>0))return false;const h=Number(m.homeSets),a=Number(m.awaySets),names=[hsNorm(m.home),hsNorm(m.away)];return m.homeSets!=null&&m.awaySets!=null&&Number.isInteger(h)&&Number.isInteger(a)&&h>=0&&a>=0&&h!==a&&names.filter(n=>n===team).length===1&&names.every(n=>n&&n!=='testteam')});}
 function historicalCandidates(archive,current){
  const team=hsNorm(current.home),opp=hsNorm(current.away);
- const rows=Object.entries(archive||{}).filter(([id,m])=>{if(!m||String(id)===String(current.matchId||'')||m.gmPractice||m.practice||m.testMode||!(Number(m.completedAt)>0))return false;const h=Number(m.homeSets),a=Number(m.awaySets),names=[hsNorm(m.home),hsNorm(m.away)];return m.homeSets!=null&&m.awaySets!=null&&Number.isInteger(h)&&Number.isInteger(a)&&h>=0&&a>=0&&h!==a&&names.filter(n=>n===team).length===1&&names.every(n=>n&&n!=='testteam')}).map(([id,m])=>{const home=hsNorm(m.home)===team,h=Number(home?m.homeSets:m.awaySets),a=Number(home?m.awaySets:m.homeSets);return {at:Number(m.completedAt),opp:hsNorm(home?m.away:m.home),win:h>a,deciding:Math.min(h,a)>=1&&Math.abs(h-a)===1,sets:(Array.isArray(m.history)?m.history:[]).map(x=>hsSetWin(x,home))}}).sort((a,b)=>b.at-a.at);
+ const rows=hsArchiveRows(archive,current).map(([id,m])=>{const home=hsNorm(m.home)===team,h=Number(home?m.homeSets:m.awaySets),a=Number(home?m.awaySets:m.homeSets);return {at:Number(m.completedAt),opp:hsNorm(home?m.away:m.home),win:h>a,deciding:Math.min(h,a)>=1&&Math.abs(h-a)===1,sets:(Array.isArray(m.history)?m.history:[]).map(x=>hsSetWin(x,home))}}).sort((a,b)=>b.at-a.at);
  const out=[];
  const percent=(key,arr,label,min=3)=>{if(arr.length<min)return;const p=hsPositivePercent(arr.filter(x=>x.win).length,arr.length);if(p!==null)out.push({key,text:label(p)})};
  const first=hsSetWin(current.history?.[0]);if(first!==null)percent('first-set',rows.filter(x=>x.sets[0]===first),p=>`KIVA has won ${p}% of matches after ${first?'winning':'losing'} the first set`);
@@ -620,16 +621,52 @@ function liveStatCandidates(x){
  return out;
 }
 
+function hsTrackedSkill(m,team){const home=hsNorm(m.home)===team,t=m.teamPointStats;if(!t||t.complete!==true||t.side!==(home?'home':'away')||!Number.isInteger(t.aces)||!Number.isInteger(t.blocks)||t.aces<0||t.blocks<0||!Array.isArray(m.history)||!m.history.length)return null;const points=m.history.reduce((v,z)=>v+Number(home?z?.h:z?.a),0);return Number.isFinite(points)&&t.aces+t.blocks<=points?{aces:t.aces,blocks:t.blocks}:null}
+function hsCurrentSkill(x){if(x.finished||x.awaitingSet||!Array.isArray(x.history)||Number(x.set)!==x.history.length+1)return null;const sets=[...x.history,{h:Number(x.homeScore),a:Number(x.awayScore)}];const t=archivedPointStats({...x,history:sets});return t.complete?{aces:t.aces,blocks:t.blocks}:null}
+function hsSkillCandidates(archive,current){const eligible=hsArchiveRows(archive,current),rows=eligible.map(([,m])=>hsTrackedSkill(m,hsNorm(current.home))).filter(Boolean);if(!rows.length)return [];const live=hsCurrentSkill(current),out=[],partial=rows.length!==eligible.length;
+ for(const [field,unit,kind,limit] of [['aces','ace','ace',10],['blocks','block','block',5]]){
+  const values=rows.map(r=>r[field]),total=values.reduce((a,b)=>a+b,0),high=Math.max(...values),hits=values.filter(v=>v>=limit).length,plural=n=>unit+(n===1?'':'s');
+  const add=(suffix,text)=>out.push({key:'season-'+kind+'-'+suffix,kind,text});
+  if(total>0){
+   add('total',`KIVA has recorded ${total} ${plural(total)} in tracked matches this season`);
+   add('average',`KIVA is averaging ${(total/rows.length).toFixed(1)} ${field} per ${partial?'tracked ':''}match`);
+   if(hits)add('threshold',kind==='ace'?`KIVA has recorded double-digit aces in ${hits} ${hits===1?'match':'matches'} this season`:`KIVA has recorded 5 or more blocks in ${hits} ${hits===1?'match':'matches'} this season`);
+   add('high',`KIVA's ${partial?'tracked ':''}season high is ${high} ${plural(high)} in a completed match`);
+  }
+  if(!partial&&live&&live[field]>high)add('record',`NEW SEASON HIGH! KIVA has recorded ${live[field]} ${plural(live[field])} this match`);
+ }
+ return out;
+}
+// Queue the actual receiving-overlay ace/block graphic, not the controller's timestamp.
+let hsPending=[],hsClearSeen='';
+function hsQueuePlay(e){if(!e||!['ace','block'].includes(e.kind)||s.finished||s.awaitingSet||s.gmPractice||s.practice||s.testMode||hsNorm(s.home)!=='kiva13grey'||hsNorm(s.away)==='testteam'||!s.matchId)return;const match=String(s.matchId),set=Number(s.set);hsPending=hsPending.filter(p=>p.match===match&&p.set===set&&p.kind!==e.kind);hsPending.push({kind:e.kind,match,set,at:Date.now(),id:e.id})}
+function hsChooseStat(history,skills,live,pending,usedMatch,usedSet,leading){
+ const fresh=c=>!usedMatch.includes(c.key),freshSet=c=>!usedSet.includes(c.key);
+ const recent=[...pending].reverse();
+ // Prefer a genuine new record celebration, then the matching average after a play.
+ for(const p of recent){const related=skills.filter(c=>c.kind===p.kind&&fresh(c)),record=related.find(c=>c.key.endsWith('-record')),average=leading&&related.find(c=>c.key.endsWith('-average'));if(record||average)return {candidate:record||average,pending:p};}
+ // Keep comeback stats available while behind; don't give unrelated historical stats when trailing.
+ const comeback=history.find(c=>c.key==='first-set'&&fresh(c));if(comeback)return {candidate:comeback,pending:null};
+ const seasonRecords=skills.filter(c=>c.key.endsWith('-record')&&fresh(c));if(seasonRecords.length)return {candidate:seasonRecords[0],pending:null};
+ // Other seasonal averages are saved for the actual ace or block. Vary the remaining eligible stats.
+ const pool=[...history.filter(fresh),...(leading?skills.filter(c=>fresh(c)&&!c.key.endsWith('-average')&&!c.key.endsWith('-record')):[]),...live.filter(freshSet)];
+ return pool.length?{candidate:pool[Math.floor(Math.random()*pool.length)],pending:null}:null;
+}
 let hsMatch='',hsLedger={last:0,used:[],counts:{},setUsed:{}},hsUntil=0,hsSet=0;
 function hsHide(){ $('historicalBanner').classList.add('hidden');hsUntil=0; }
-function hsEligible(now){return !(s.graphicsClear&&now-Number(s.graphicsClear.at)<5000)&&hsNorm(s.home)==='kiva13grey'&&!!s.matchId&&!s.finished&&!s.gmPractice&&s.homeScore+s.awayScore>=3&&!s.broadcastMode&&!(s.toUntil>now)&&!intermissionActive(s)&&!pointStatus()&&['serverBanner','playGraphic','pointAlert','timeout','recap','intermission','momentum','broadcastPanel','dinnerBanner'].every(id=>$(id).classList.contains('hidden'))&&!(s.serverEvent&&s.serverEvent.matchId===s.matchId&&s.serverEvent.set===s.set&&now-Number(s.serverEvent.at)<5000)&&!(s.playEvent&&now-Number(s.playEvent.at)<5000)&&!(s.pointEvent&&now-Number(s.pointEvent.at)<6000);}
-function historicalTick(){if(!ov)return;const now=Date.now(),id=String(s.matchId||'');if(id!==hsMatch){hsHide();hsMatch=id;hsLedger={last:0,used:[],counts:{},setUsed:{}};try{const saved=JSON.parse(localStorage.getItem('vb-historical-'+id)||'null');if(saved&&Array.isArray(saved.used)&&saved.counts)hsLedger={...hsLedger,...saved}}catch(e){}}
+function hsEligible(now){return !(s.graphicsClear&&now-Number(s.graphicsClear.at)<5000)&&hsNorm(s.home)==='kiva13grey'&&!!s.matchId&&!s.finished&&!s.awaitingSet&&!s.gmPractice&&!s.practice&&!s.testMode&&hsNorm(s.away)!=='testteam'&&s.homeScore+s.awayScore>=1&&!s.broadcastMode&&!(s.toUntil>now)&&!intermissionActive(s)&&!pointStatus()&&['serverBanner','playGraphic','pointAlert','timeout','recap','intermission','momentum','broadcastPanel','dinnerBanner'].every(id=>$(id).classList.contains('hidden'))&&!(s.serverEvent&&s.serverEvent.matchId===s.matchId&&s.serverEvent.set===s.set&&now-Number(s.serverEvent.at)<5000)&&!(s.playEvent&&now-Number(s.playEvent.at)<5000)&&!(s.pointEvent&&now-Number(s.pointEvent.at)<6000);}
+function historicalTick(){if(!ov)return;const now=Date.now(),id=String(s.matchId||'');if(id!==hsMatch){hsHide();hsMatch=id;hsLedger={last:0,used:[],counts:{},setUsed:{}};hsPending=hsPending.filter(p=>p.match===id);try{const saved=JSON.parse(localStorage.getItem('vb-historical-'+id)||'null');if(saved&&Array.isArray(saved.used)&&saved.counts)hsLedger={...hsLedger,...saved}}catch(e){}}
+ const clear=s.graphicsClear?.id||'';if(clear!==hsClearSeen){hsClearSeen=clear;if(clear)hsPending=[];}
+ hsPending=hsPending.filter(p=>p.match===id&&p.set===Number(s.set)&&now-p.at<=20000&&!s.awaitingSet&&!s.finished);
  if(!hsEligible(now)||hsUntil&&hsSet!==s.set){hsHide();return}if(hsUntil){if(now>=hsUntil)hsHide();else return}
- const count=hsLedger.counts[s.set]||0,target=s.set===s.format?s.finalTarget:s.target,progress=Math.max(s.homeScore,s.awayScore),thresholds=[3,Math.floor(target*.32),Math.floor(target*.56)];
- if(count>=HS_PER_SET||progress<thresholds[count]||now-hsLedger.last<HS_COOLDOWN)return;
- const used=hsLedger.setUsed[s.set]||[];
- const history=historicalForScore(poolArchive,s);
- const next=history.find(x=>!hsLedger.used.includes(x.key))||liveStatCandidates(s).find(x=>!used.includes(x.key));if(!next)return;
+ const count=Number(hsLedger.counts[s.set])||0,target=s.set===s.format?s.finalTarget:s.target,progress=Math.max(s.homeScore,s.awayScore),thresholds=[3,Math.floor(target*.32),Math.floor(target*.56),Math.floor(target*.76)];
+ if(count>=HS_PER_SET||now-hsLedger.last<HS_COOLDOWN||(!hsPending.length&&progress<thresholds[count]))return;
+ const leading=Number(s.homeScore)>Number(s.awayScore),used=hsLedger.setUsed[s.set]||[],history=historicalForScore(poolArchive,s),skills=hsSkillCandidates(poolArchive,s),live=liveStatCandidates(s);
+ // Play-triggered follow-ups may use the next free slot before the ordinary score threshold.
+ // Everything (including a season record) still shares the exact same four-per-set ledger.
+ const chosen=hsChooseStat(history,skills,live,hsPending,hsLedger.used,used,leading);if(!chosen)return;
+ if(!chosen.pending&&progress<thresholds[count])return;
+ const next=chosen.candidate;if(chosen.pending)hsPending=hsPending.filter(p=>p.id!==chosen.pending.id);
  hsLedger.last=now;hsLedger.used.push(next.key);hsLedger.setUsed[s.set]=[...used,next.key];hsLedger.counts[s.set]=count+1;try{localStorage.setItem('vb-historical-'+id,JSON.stringify(hsLedger))}catch(e){}
  const el=$('historicalBanner');el.querySelector('.hs-copy').textContent=next.text;el.classList.remove('hidden');hsUntil=now+HS_DURATION;hsSet=s.set;layoutOverlay();
 }
