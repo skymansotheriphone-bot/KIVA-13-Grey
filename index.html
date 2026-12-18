@@ -627,7 +627,9 @@ function hsSkillCandidates(archive,current){const eligible=hsArchiveRows(archive
  for(const [field,unit,kind,limit] of [['aces','ace','ace',10],['blocks','block','block',5]]){
   const values=rows.map(r=>r[field]),total=values.reduce((a,b)=>a+b,0),high=Math.max(...values),hits=values.filter(v=>v>=limit).length,plural=n=>unit+(n===1?'':'s');
   const add=(suffix,text)=>out.push({key:'season-'+kind+'-'+suffix,kind,text});
-  add('average',`KIVA is averaging ${(total/rows.length).toFixed(1)} ${field} per ${partial?'tracked ':''}match`);
+  // Suppress an average that would display as 0.0; wait for meaningful completed-match data.
+  const average=(total/rows.length).toFixed(1);
+  if(Number(average)>0)add('average',`KIVA is averaging ${average} ${field} per ${partial?'tracked ':''}match`);
   if(total>0){
    add('total',`KIVA has recorded ${total} ${plural(total)} in tracked matches this season`);
    if(hits)add('threshold',kind==='ace'?`KIVA has recorded double-digit aces in ${hits} ${hits===1?'match':'matches'} this season`:`KIVA has recorded 5 or more blocks in ${hits} ${hits===1?'match':'matches'} this season`);
